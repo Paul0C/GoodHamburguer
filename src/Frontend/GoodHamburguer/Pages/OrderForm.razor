@@ -1,0 +1,210 @@
+@page "/orders/new"
+@page "/orders/{OrderId:guid}/edit"
+@inject MenuService MenuService
+@inject OrderService OrderService
+@inject NavigationManager Nav
+
+<PageTitle>@(OrderId is null ? "Novo Pedido" : "Editar Pedido")</PageTitle>
+
+<div class="page-header">
+    <h1>@(OrderId is null ? "Novo Pedido" : "Editar Pedido")</h1>
+    <a class="btn btn-outline" href="orders">Voltar para Pedidos</a>
+</div>
+
+@if (_loading)
+{
+    <p class="muted">Carregando...</p>
+}
+else if (_menu is null)
+{
+    <div class="alert alert-error">@(_error ?? "Falha ao carregar o cardápio.")</div>
+}
+else
+{
+    <div class="order-form">
+        <section class="menu-pick">
+            @foreach (var group in _menu.GroupBy(i => i.Category))
+            {
+                <div class="menu-group">
+                    <h2>@CategoryName(group.Key)</h2>
+                    <div class="menu-grid">
+                        @foreach (var item in group.OrderBy(i => i.Name))
+                        {
+                            var selected = _selectedIds.Contains(item.Id);
+                            var conflict = !selected && IsCategoryTaken(item.Category);
+                            <button type="button"
+                                    class="@("menu-card selectable" + (selected ? " selected" : "") + (conflict ? " disabled" : ""))"
+                                    disabled="@conflict"
+                                    @onclick="() => Toggle(item)">
+                                <div class="menu-card-name">@item.Name</div>
+                                <div class="menu-card-price">@FormatPrice(item.Price)</div>
+                                @if (selected)
+                                {
+                                    <div class="pill">Selecionado</div>
+                                }
+                                else if (conflict)
+                                {
+                                    <div class="pill pill-muted">Um por categoria</div>
+                                }
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+
+        <aside class="order-summary">
+            <h2>Resumo</h2>
+            @if (_selectedIds.Count == 0)
+            {
+                <p class="muted">Escolha ao menos um item para continuar.</p>
+            }
+            else
+            {
+                <ul class="item-list">
+                    @foreach (var id in _selectedIds)
+                    {
+                        var item = _menu.First(m => m.Id == id);
+                        <li>
+                            <span>@item.Name</span>
+                            <span>@FormatPrice(item.Price)</span>
+                        </li>
+                    }
+                </ul>
+                <div class="totals">
+                    <div><span>Subtotal</span><span>@FormatPrice(Subtotal)</span></div>
+                    <div><span>Desconto</span><span>-@FormatDiscount(DiscountRate)</span></div>
+                    <div class="total-row"><span>Total</span><span>@FormatPrice(Total)</span></div>
+                </div>
+            }
+
+            @if (_error is not null)
+            {
+                <div class="alert alert-error">@_error</div>
+            }
+            @if (_success is not null)
+            {
+                <div class="alert alert-success">@_success</div>
+            }
+
+            <button class="btn btn-primary btn-block"
+                    disabled="@(_submitting || _selectedIds.Count == 0)"
+                    @onclick="Submit">
+                @(_submitting ? "Salvando..." : OrderId is null ? "Criar Pedido" : "Atualizar Pedido")
+            </button>
+        </aside>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid? OrderId { get; set; }
+
+    private List<MenuItem>? _menu;
+    private readonly HashSet<Guid> _selectedIds = new();
+    private string? _error;
+    private string? _success;
+    private bool _loading = true;
+    private bool _submitting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var menuResult = await MenuService.GetMenuAsync();
+        if (!menuResult.IsSuccess)
+        {
+            _error = menuResult.Error?.Message ?? "Falha ao carregar o cardápio.";
+            _loading = false;
+            return;
+        }
+        _menu = menuResult.Value;
+
+        if (OrderId is not null)
+        {
+            var orderResult = await OrderService.GetByIdAsync(OrderId.Value);
+            if (orderResult.IsSuccess && orderResult.Value is not null)
+            {
+                foreach (var item in orderResult.Value.Items)
+                {
+                    var menuMatch = _menu?.FirstOrDefault(m => m.Name == item.Name);
+                    if (menuMatch is not null)
+                        _selectedIds.Add(menuMatch.Id);
+                }
+            }
+            else
+            {
+                _error = orderResult.Error?.Message ?? "Falha ao carregar o pedido.";
+            }
+        }
+
+        _loading = false;
+    }
+
+    private void Toggle(MenuItem item)
+    {
+        _error = null;
+        _success = null;
+        if (!_selectedIds.Add(item.Id))
+            _selectedIds.Remove(item.Id);
+    }
+
+    private bool IsCategoryTaken(Category category) =>
+        _menu is not null && _selectedIds.Any(id => _menu.First(m => m.Id == id).Category == category);
+
+    private decimal Subtotal =>
+        _menu is null ? 0 : _selectedIds.Sum(id => _menu.First(m => m.Id == id).Price);
+
+    private decimal DiscountRate
+    {
+        get
+        {
+            if (_menu is null) return 0;
+            var categories = _selectedIds.Select(id => _menu.First(m => m.Id == id).Category).ToHashSet();
+            var hasBurger = categories.Contains(Category.Hamburguer);
+            var hasSide = categories.Contains(Category.Side);
+            var hasDrink = categories.Contains(Category.Drink);
+
+            if (hasBurger && hasSide && hasDrink) return 0.20m;
+            if (hasBurger && hasDrink) return 0.15m;
+            if (hasBurger && hasSide) return 0.10m;
+            return 0m;
+        }
+    }
+
+    private decimal DiscountAmount => Math.Round(Subtotal * DiscountRate, 2);
+    private decimal Total => Subtotal - DiscountAmount;
+
+    private async Task Submit()
+    {
+        _error = null;
+        _success = null;
+        _submitting = true;
+
+        var ids = _selectedIds.ToList();
+        var result = OrderId is null
+            ? await OrderService.CreateAsync(ids)
+            : await OrderService.UpdateAsync(OrderId.Value, ids);
+
+        _submitting = false;
+
+        if (result.IsSuccess)
+        {
+            _success = OrderId is null ? "Pedido criado." : "Pedido atualizado.";
+            await Task.Delay(600);
+            Nav.NavigateTo("orders");
+        }
+        else
+        {
+            _error = result.Error?.Message ?? "Falha ao salvar o pedido.";
+        }
+    }
+
+    private static string CategoryName(Category category) => category switch
+    {
+        Category.Hamburguer => "Sanduíches",
+        Category.Side => "Acompanhamentos",
+        Category.Drink => "Bebidas",
+        _ => category.ToString()
+    };
+
+    private static string FormatPrice(decimal price) => $"R$ {price:0.00}";
+    private static string FormatDiscount(decimal discount) => $"{discount * 100:0}%";
+}

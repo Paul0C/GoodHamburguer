@@ -1,0 +1,55 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: goodhamburguer-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "YourStrong@Passw0rd"
+      MSSQL_PID: Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqldata:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -No -Q "SELECT 1" || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [goodhamburguer-net]
+
+  backend:
+    build:
+      context: .
+      dockerfile: src/Backend/GoodHamburguer.API/Dockerfile
+    container_name: goodhamburguer-backend
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: "http://+:5136"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=GoodHamburgerDb;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=true;Encrypt=false"
+    ports:
+      - "5136:5136"
+    networks: [goodhamburguer-net]
+
+  frontend:
+    build:
+      context: .
+      dockerfile: src/Frontend/GoodHamburguer/Dockerfile
+    container_name: goodhamburguer-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5019:80"
+    networks: [goodhamburguer-net]
+
+volumes:
+  sqldata:
+
+networks:
+  goodhamburguer-net:
+    driver: bridge

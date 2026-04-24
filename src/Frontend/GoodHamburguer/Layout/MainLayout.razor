@@ -1,0 +1,24 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <header class="app-header">
+        <div class="brand">
+            <span class="brand-logo">GH</span>
+            <span class="brand-name">Good Hamburguer</span>
+        </div>
+        <nav class="app-nav">
+            <NavLink href="" Match="NavLinkMatch.All">Início</NavLink>
+            <NavLink href="menu">Cardápio</NavLink>
+            <NavLink href="orders">Pedidos</NavLink>
+            <NavLink href="orders/new">Novo Pedido</NavLink>
+        </nav>
+    </header>
+
+    <main class="app-content">
+        @Body
+    </main>
+
+    <footer class="app-footer">
+        <span>Good Hamburguer</span>
+    </footer>
+</div>

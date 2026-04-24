@@ -1,0 +1,72 @@
+# ---- .NET ----
+bin/
+obj/
+publish/
+out/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+*.pdb
+*.dll.config
+*.exe.config
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+*.trx
+
+# ---- Build cache ----
+.vs/
+.vshistory/
+[Dd]ebug/
+[Rr]elease/
+[Bb]uilds/
+artifacts/
+
+# ---- IDE (JetBrains/Rider, VS Code, Visual Studio) ----
+.idea/
+.vscode/
+*.iml
+*.vsconfig
+.vshistory
+*.cache
+
+# ---- NuGet ----
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+project.lock.json
+project.fragment.lock.json
+
+# ---- Node / Frontend dev ----
+node_modules/
+npm-debug.log
+yarn-error.log
+*.log
+
+# ---- Secrets / ambiente ----
+*.env
+.env.local
+.env.*.local
+secrets.json
+appsettings.*.Local.json
+UserSecrets/
+
+# Dev HTTPS cert (nunca versionar)
+*.pfx
+*.key
+.aspnet/
+
+# ---- Docker (arquivos locais de override) ----
+docker-compose.override.yml
+*.local.yml
+
+# ---- Sistema operacional ----
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+$RECYCLE.BIN/

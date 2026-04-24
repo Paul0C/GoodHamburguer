@@ -1,0 +1,64 @@
+@page "/menu"
+@inject MenuService MenuService
+
+<PageTitle>Cardápio</PageTitle>
+
+<h1>Cardápio</h1>
+
+@if (_loading)
+{
+    <p class="muted">Carregando cardápio...</p>
+}
+else if (_error is not null)
+{
+    <div class="alert alert-error">@_error</div>
+}
+else if (_items is null || _items.Count == 0)
+{
+    <p class="muted">Nenhum item disponível.</p>
+}
+else
+{
+    @foreach (var group in _items.GroupBy(i => i.Category))
+    {
+        <section class="menu-group">
+            <h2>@CategoryName(group.Key)</h2>
+            <div class="menu-grid">
+                @foreach (var item in group.OrderBy(i => i.Name))
+                {
+                    <div class="menu-card">
+                        <div class="menu-card-name">@item.Name</div>
+                        <div class="menu-card-price">@FormatPrice(item.Price)</div>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+}
+
+@code {
+    private List<MenuItem>? _items;
+    private string? _error;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await MenuService.GetMenuAsync();
+        _loading = false;
+
+        if (result.IsSuccess)
+            _items = result.Value;
+        else
+            _error = result.Error?.Message ?? "Falha ao carregar o cardápio.";
+    }
+
+    private static string CategoryName(Category category) => category switch
+    {
+        Category.Hamburguer => "Sanduíches",
+        Category.Side => "Acompanhamentos",
+        Category.Drink => "Bebidas",
+        _ => category.ToString()
+    };
+
+    private static string FormatPrice(decimal price) => $"R$ {price:0.00}";
+}

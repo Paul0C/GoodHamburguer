@@ -1,0 +1,130 @@
+@page "/orders"
+@inject OrderService OrderService
+@inject NavigationManager Nav
+
+<PageTitle>Pedidos</PageTitle>
+
+<div class="page-header">
+    <h1>Pedidos</h1>
+    <a class="btn btn-primary" href="orders/new">+ Novo Pedido</a>
+</div>
+
+@if (_loading)
+{
+    <p class="muted">Carregando pedidos...</p>
+}
+else if (_error is not null)
+{
+    <div class="alert alert-error">@_error</div>
+}
+else if (_orders is null || _orders.Count == 0)
+{
+    <p class="muted">Nenhum pedido ainda. Crie o primeiro.</p>
+}
+else
+{
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Subtotal</th>
+                <th>Desconto</th>
+                <th>Total</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (var index = 0; index < _orders.Count; index++)
+            {
+                var order = _orders[index];
+                var position = index + 1;
+                <tr>
+                    <td>@position</td>
+                    <td>@FormatPrice(order.SubTotal)</td>
+                    <td>@FormatDiscount(order.Discount)</td>
+                    <td class="strong">@FormatPrice(order.Total)</td>
+                    <td class="actions">
+                        <button class="btn btn-sm" @onclick="() => View(order.Id)">Ver</button>
+                        <button class="btn btn-sm" @onclick="() => Edit(order.Id)">Editar</button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => Delete(order.Id)">Excluir</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_selected is not null)
+{
+    <div class="modal-backdrop" @onclick="CloseModal">
+        <div class="modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h2>Detalhes do Pedido</h2>
+                <button class="btn-close" @onclick="CloseModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <ul class="item-list">
+                    @foreach (var item in _selected.Items)
+                    {
+                        <li>
+                            <span>@item.Name</span>
+                            <span>@FormatPrice(item.Price)</span>
+                        </li>
+                    }
+                </ul>
+                <div class="totals">
+                    <div><span>Subtotal</span><span>@FormatPrice(_selected.SubTotal)</span></div>
+                    <div><span>Desconto</span><span>@FormatDiscount(_selected.Discount)</span></div>
+                    <div class="total-row"><span>Total</span><span>@FormatPrice(_selected.Total)</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<OrderSummary>? _orders;
+    private OrderDetails? _selected;
+    private string? _error;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _loading = true;
+        _error = null;
+        var result = await OrderService.GetAllAsync();
+        _loading = false;
+
+        if (result.IsSuccess)
+            _orders = result.Value ?? new();
+        else
+            _error = result.Error?.Message ?? "Falha ao carregar os pedidos.";
+    }
+
+    private async Task View(Guid id)
+    {
+        var result = await OrderService.GetByIdAsync(id);
+        if (result.IsSuccess)
+            _selected = result.Value;
+        else
+            _error = result.Error?.Message ?? "Falha ao carregar o pedido.";
+    }
+
+    private void Edit(Guid id) => Nav.NavigateTo($"orders/{id}/edit");
+
+    private async Task Delete(Guid id)
+    {
+        var result = await OrderService.DeleteAsync(id);
+        if (result.IsSuccess)
+            await Load();
+        else
+            _error = result.Error?.Message ?? "Falha ao excluir o pedido.";
+    }
+
+    private void CloseModal() => _selected = null;
+
+    private static string FormatPrice(decimal price) => $"R$ {price:0.00}";
+    private static string FormatDiscount(decimal discount) => $"{discount * 100:0}%";
+}

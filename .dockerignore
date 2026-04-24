@@ -1,0 +1,31 @@
+**/bin/
+**/obj/
+**/publish/
+**/out/
+**/.vs/
+**/.idea/
+**/.vscode/
+**/node_modules/
+
+**/*.user
+**/*.suo
+**/*.DotSettings.user
+**/*.pdb
+**/TestResults/
+**/coverage/
+
+# Não precisamos de tests nem docs no contexto das imagens
+tests/
+**/*.md
+!README.md
+
+# Git e metadados
+.git/
+.gitignore
+.github/
+
+# Secrets
+**/*.pfx
+**/*.key
+**/*.env
+**/secrets.json
